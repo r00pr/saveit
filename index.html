@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="절약 적립금">
+<meta name="theme-color" content="#F7F3EA">
+<title>절약 적립금</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root {
+    --green: #1F4D3A;
+    --green-2: #2E6B52;
+    --mint: #DCEBDD;
+    --ivory: #F7F3EA;
+    --card: #FFFDF8;
+    --ink: #2B2B2B;
+    --sub: #7A776F;
+    --faint: #A9A59B;
+    --line: #EAE4D6;
+    --spend: #B5654A;
+    --spend-bg: #F4E4DC;
+    --nav-h: 64px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--ivory); color: var(--ink); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+    font-size: 15px; line-height: 1.45; letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+  .app { max-width: 480px; margin: 0 auto; min-height: 100vh; }
+  .view { display: none; padding: calc(var(--safe-t) + 12px) 20px calc(var(--nav-h) + var(--safe-b) + 96px); }
+  .view.active { display: block; }
+
+  .top { display: flex; align-items: center; justify-content: space-between; height: 44px; margin-bottom: 8px; }
+  .title { font-size: 22px; font-weight: 700; letter-spacing: -0.03em; }
+  .icon-btn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--sub); }
+  .icon-btn:active { background: var(--line); }
+
+  /* Hero */
+  .hero { background: var(--green); color: #F7F3EA; border-radius: 24px; padding: 24px 22px 22px; }
+  .hero .label { font-size: 14px; opacity: .75; }
+  .hero .balance { font-size: 40px; font-weight: 700; margin-top: 6px; line-height: 1.1; }
+  .hero .balance small { font-size: 22px; font-weight: 600; margin-left: 2px; opacity: .9; }
+  .hero .formula { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(247,243,234,.16); display: flex; justify-content: space-between; font-size: 13px; }
+  .hero .formula span { opacity: .7; }
+  .hero .formula b { font-weight: 600; }
+  .hero.neg .balance { color: #F1C7B6; }
+
+  /* Stat cards */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+  .card .k { font-size: 13px; color: var(--sub); display: flex; align-items: center; gap: 6px; }
+  .card .v { font-size: 20px; font-weight: 700; margin-top: 6px; }
+  .card .v small { font-size: 14px; font-weight: 500; color: var(--sub); margin-left: 1px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .dot.save { background: var(--green-2); }
+  .dot.spend { background: var(--spend); }
+
+  .section-h { display: flex; justify-content: space-between; align-items: baseline; margin: 28px 2px 10px; }
+  .section-h h2 { font-size: 17px; margin: 0; font-weight: 700; }
+  .link { font-size: 14px; color: var(--sub); }
+
+  /* Record rows */
+  .list { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+  .item { position: relative; overflow: hidden; }
+  .item + .item { border-top: 1px solid var(--line); }
+  .item .del { position: absolute; inset: 0 0 0 auto; width: 84px; background: var(--spend); color: #fff; font-weight: 600; font-size: 14px; visibility: hidden; }
+  .item.open .del, .item.swiping .del { visibility: visible; }
+  button, .nav, .seg, .chip { -webkit-user-select: none; user-select: none; }
+  .row { position: relative; display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--card); transition: transform .22s ease; touch-action: pan-y; }
+  .row.dragging { transition: none; }
+  .item.open .row { transform: translateX(-84px); }
+  .badge { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+  .badge.save { background: var(--mint); color: var(--green); }
+  .badge.spend { background: var(--spend-bg); color: var(--spend); }
+  .row .mid { flex: 1; min-width: 0; }
+  .row .memo { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta { font-size: 12.5px; color: var(--faint); margin-top: 1px; }
+  .row .amt { font-size: 16px; font-weight: 700; white-space: nowrap; }
+  .amt.save, .t-save { color: var(--green); }
+  .amt.spend, .t-spend { color: var(--spend); }
+
+  .day-h { display: flex; justify-content: space-between; font-size: 13px; color: var(--sub); margin: 22px 4px 8px; }
+  .day-h:first-child { margin-top: 4px; }
+
+  /* Segmented */
+  .seg { display: flex; background: #EFE9DC; border-radius: 12px; padding: 3px; gap: 2px; }
+  .seg button { flex: 1; height: 36px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--sub); }
+  .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .seg.type button.on[data-type="save"] { background: var(--green); color: #fff; }
+  .seg.type button.on[data-type="spend"] { background: var(--spend); color: #fff; }
+  .seg.type button { height: 42px; font-size: 15px; }
+  .sticky { position: sticky; top: 0; z-index: 2; background: var(--ivory); padding: calc(var(--safe-t) + 12px) 0 10px; margin-top: calc(-1 * (var(--safe-t) + 12px)); }
+
+  /* Empty */
+  .empty { text-align: center; padding: 40px 20px 36px; color: var(--sub); }
+  .empty .ico { width: 56px; height: 56px; border-radius: 18px; background: var(--mint); color: var(--green); display: grid; place-items: center; margin: 0 auto 14px; }
+  .empty p { margin: 0 0 4px; }
+  .empty .strong { color: var(--ink); font-weight: 600; font-size: 16px; }
+  .empty .cta { margin-top: 18px; height: 44px; padding: 0 20px; border-radius: 14px; background: var(--green); color: #fff; font-weight: 600; }
+
+  /* Bottom nav */
+  .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: rgba(247,243,234,.94); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--line); padding-bottom: var(--safe-b); }
+  .nav-in { max-width: 480px; margin: 0 auto; display: flex; height: var(--nav-h); }
+  .nav button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 600; color: var(--faint); }
+  .nav button.on { color: var(--green); }
+
+  /* FAB */
+  .fab { position: fixed; z-index: 11; right: max(20px, calc(50% - 220px)); bottom: calc(var(--nav-h) + var(--safe-b) + 16px); height: 58px; padding: 0 22px 0 18px; border-radius: 29px; background: var(--green); color: #fff; display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 700; box-shadow: 0 6px 18px rgba(31,77,58,.28), 0 1px 3px rgba(31,77,58,.2); }
+  .fab:active { transform: scale(.97); }
+
+  /* Sheet */
+  .scrim { position: fixed; inset: 0; z-index: 20; background: rgba(30,30,26,.32); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .scrim.show { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; max-width: 480px; margin: 0 auto; background: var(--ivory); border-radius: 26px 26px 0 0; padding: 10px 20px calc(var(--safe-b) + 16px); transform: translateY(105%); transition: transform .26s cubic-bezier(.2,.8,.2,1); max-height: 92vh; overflow-y: auto; }
+  .sheet.show { transform: translateY(0); }
+  .grab { width: 38px; height: 5px; border-radius: 3px; background: #D9D2C2; margin: 0 auto 14px; }
+  .sheet-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .sheet-h h3 { margin: 0; font-size: 18px; }
+  .amount-field { display: flex; align-items: baseline; gap: 4px; border-bottom: 2px solid var(--line); padding: 18px 2px 8px; margin-top: 8px; }
+  .amount-field:focus-within { border-color: var(--green); }
+  .amount-field.spend:focus-within { border-color: var(--spend); }
+  .amount-field input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 34px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; padding: 0; }
+  .amount-field input::placeholder { color: #CFC8B8; }
+  .amount-field span { font-size: 22px; font-weight: 600; color: var(--sub); }
+  .chips { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .chip { height: 34px; padding: 0 13px; border-radius: 17px; background: var(--card); border: 1px solid var(--line); font-size: 14px; font-weight: 500; color: var(--ink); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip:active { background: var(--mint); }
+  .field-l { font-size: 13px; color: var(--sub); margin: 22px 2px 8px; font-weight: 600; }
+  .text-in { width: 100%; height: 50px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); padding: 0 14px; font: inherit; font-size: 16px; color: var(--ink); outline: 0; -webkit-appearance: none; appearance: none; }
+  .text-in:focus { border-color: var(--green); }
+  .warn { margin-top: 14px; padding: 11px 13px; border-radius: 12px; background: var(--spend-bg); color: #8A4732; font-size: 13.5px; display: none; }
+  .warn.show { display: block; }
+  .primary { width: 100%; height: 54px; border-radius: 16px; background: var(--green); color: #fff; font-size: 16px; font-weight: 700; margin-top: 22px; }
+  .primary.spend { background: var(--spend); }
+  .primary:disabled { opacity: .35; }
+  .ghost-del { width: 100%; height: 46px; margin-top: 8px; color: var(--spend); font-weight: 600; font-size: 15px; }
+
+  /* Stats */
+  .month-nav { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 14px; }
+  .month-nav .m { font-size: 17px; font-weight: 700; }
+  .month-nav button:disabled { opacity: .25; }
+  .chart-card { padding: 16px 12px 10px; }
+  .chart-legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--sub); padding: 0 6px 8px; }
+  .chart-legend span { display: flex; align-items: center; gap: 5px; }
+  svg.chart { width: 100%; height: auto; display: block; }
+  svg.chart .lbl { font-size: 11px; fill: var(--faint); }
+  svg.chart .lbl.on { fill: var(--ink); font-weight: 700; }
+  .ratio { margin-top: 10px; }
+  .ratio .bar { height: 10px; border-radius: 5px; background: var(--mint); overflow: hidden; margin-top: 10px; }
+  .ratio .bar i { display: block; height: 100%; background: var(--spend); border-radius: 5px; }
+  .ratio .txt { font-size: 14.5px; }
+  .ratio .txt b { font-weight: 700; }
+  .kv { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; }
+  .kv + .kv { border-top: 1px solid var(--line); }
+  .kv .k { color: var(--sub); font-size: 14px; }
+  .kv .v { font-weight: 700; font-size: 16px; }
+  .mrow { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 14px 16px; }
+  .mrow + .mrow { border-top: 1px solid var(--line); }
+  .mrow.on { background: #F2F6EF; }
+  .mrow .mm { font-weight: 600; }
+  .mrow .bal { font-weight: 700; text-align: right; }
+  .mrow .sub { font-size: 12.5px; color: var(--sub); }
+  .mrow .sub.r { text-align: right; }
+
+  /* Toast */
+  .toast { position: fixed; z-index: 30; left: 50%; bottom: calc(var(--nav-h) + var(--safe-b) + 88px); transform: translate(-50%, 20px); opacity: 0; pointer-events: none; background: var(--ink); color: #fff; border-radius: 14px; padding: 12px 16px; font-size: 14px; display: flex; gap: 14px; align-items: center; transition: all .22s; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .toast button { color: #B9DCC5; font-weight: 700; }
+
+  .settings-btn { width: 100%; text-align: left; padding: 16px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 500; }
+  .settings-btn + .settings-btn { border-top: 1px solid var(--line); }
+  .muted { color: var(--sub); font-size: 13px; line-height: 1.5; margin: 12px 4px 0; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 홈 -->
+  <section class="view active" id="v-home">
+    <div class="top">
+      <div class="title">절약 적립금</div>
+      <button class="icon-btn" id="btn-settings" aria-label="백업">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>
+      </button>
+    </div>
+    <div class="hero" id="hero"></div>
+    <div class="grid" id="home-cards"></div>
+    <div class="section-h"><h2>최근 기록</h2><button class="link" data-go="history">전체 보기</button></div>
+    <div id="home-recent"></div>
+  </section>
+
+  <!-- 기록 -->
+  <section class="view" id="v-history">
+    <div class="sticky">
+      <div class="top"><div class="title">기록</div></div>
+      <div class="seg" id="filter">
+        <button data-f="all" class="on">전체</button>
+        <button data-f="save">절약</button>
+        <button data-f="spend">사용</button>
+      </div>
+    </div>
+    <div id="history-list"></div>
+  </section>
+
+  <!-- 통계 -->
+  <section class="view" id="v-stats">
+    <div class="top"><div class="title">통계</div></div>
+    <div id="stats"></div>
+  </section>
+</div>
+
+<button class="fab" id="fab" aria-label="기록 추가">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  기록하기
+</button>
+
+<nav class="nav"><div class="nav-in">
+  <button data-go="home" class="on">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg>홈
+  </button>
+  <button data-go="history">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>기록
+  </button>
+  <button data-go="stats">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>통계
+  </button>
+</div></nav>
+
+<!-- 입력 시트 -->
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sheet-h">
+    <h3 id="sheet-title">새 기록</h3>
+    <button class="icon-btn" id="sheet-close" aria-label="닫기">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="seg type" id="type-seg">
+    <button data-type="save" class="on">↑ 절약했어요</button>
+    <button data-type="spend">↓ 사용했어요</button>
+  </div>
+  <label class="amount-field" id="amount-field">
+    <input id="f-amount" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="금액">
+    <span>원</span>
+  </label>
+  <div class="chips" id="quick">
+    <button class="chip" data-add="1000">+1천</button>
+    <button class="chip" data-add="5000">+5천</button>
+    <button class="chip" data-add="10000">+1만</button>
+    <button class="chip" data-add="50000">+5만</button>
+  </div>
+  <div class="field-l" id="memo-label">어떤 소비를 참았나요?</div>
+  <input class="text-in" id="f-memo" maxlength="40" autocomplete="off" enterkeyhint="done">
+  <div class="chips" id="suggest"></div>
+  <div id="date-wrap" hidden>
+    <div class="field-l">날짜와 시간</div>
+    <input class="text-in" id="f-date" type="datetime-local">
+  </div>
+  <div class="warn" id="warn"></div>
+  <button class="primary" id="f-save" disabled>저장</button>
+  <button class="ghost-del" id="f-del" hidden>이 기록 삭제</button>
+</div>
+
+<!-- 설정 시트 -->
+<div class="sheet" id="settings" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sheet-h">
+    <h3>데이터 백업</h3>
+    <button class="icon-btn" data-close aria-label="닫기">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="list">
+    <button class="settings-btn" id="btn-export">백업 파일 저장하기 <span class="link">→</span></button>
+    <button class="settings-btn" id="btn-import">백업 파일 불러오기 <span class="link">→</span></button>
+  </div>
+  <p class="muted">기록은 이 아이폰 안에만 저장돼요. 폰을 바꾸거나 Safari 데이터를 지우기 전에 백업 파일을 '파일' 앱에 저장해 두세요. 불러오면 지금 기록이 백업 내용으로 바뀌어요.</p>
+  <input type="file" id="file-in" accept="application/json,.json" hidden>
+</div>
+
+<div class="toast" id="toast"><span id="toast-msg"></span><button id="toast-act" hidden>되돌리기</button></div>
+
+<script>
+(() => {
+  const KEY = 'saveit.records.v1';
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+
+  // ---------- data ----------
+  let records = load();
+  function load() {
+    try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; }
+    catch { return []; }
+  }
+  function persist() { localStorage.setItem(KEY, JSON.stringify(records)); }
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const sorted = () => [...records].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  function totals(list) {
+    let save = 0, spend = 0, sc = 0, pc = 0;
+    for (const r of list) {
+      if (r.type === 'save') { save += r.amount; sc++; } else { spend += r.amount; pc++; }
+    }
+    return { save, spend, sc, pc, balance: save - spend };
+  }
+  const mKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const recMonth = r => mKey(new Date(r.createdAt));
+  const inMonth = k => records.filter(r => recMonth(r) === k);
+  const upTo = k => records.filter(r => recMonth(r) <= k);
+
+  // ---------- format ----------
+  const won = n => Math.abs(n).toLocaleString('ko-KR');
+  const signed = n => (n < 0 ? '−' : '') + won(n);
+  const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const time = d => d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+  const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+  function dayLabel(d) {
+    const t = new Date(); const y = new Date(); y.setDate(t.getDate() - 1);
+    const same = (a, b) => a.toDateString() === b.toDateString();
+    if (same(d, t)) return '오늘';
+    if (same(d, y)) return '어제';
+    const base = `${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`;
+    return d.getFullYear() === t.getFullYear() ? base : `${d.getFullYear()}년 ${base}`;
+  }
+  const mLabel = k => { const [y, m] = k.split('-'); return `${y}년 ${+m}월`; };
+  const toLocalInput = d => { const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+
+  const ICON = {
+    save: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+    spend: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
+  };
+
+  function rowHTML(r, showDate) {
+    const d = new Date(r.createdAt);
+    const meta = (showDate ? dayLabel(d) + ' · ' : '') + time(d) + ' · ' + (r.type === 'save' ? '절약' : '사용');
+    return `<div class="item" data-id="${r.id}">
+      <button class="del" data-del="${r.id}">삭제</button>
+      <div class="row">
+        <div class="badge ${r.type}">${ICON[r.type]}</div>
+        <div class="mid"><div class="memo">${esc(r.memo)}</div><div class="meta">${meta}</div></div>
+        <div class="amt num ${r.type}">${r.type === 'save' ? '+' : '−'}${won(r.amount)}원</div>
+      </div>
+    </div>`;
+  }
+
+  function emptyHTML(title, sub, cta) {
+    return `<div class="card empty">
+      <div class="ico">${ICON.save}</div>
+      <p class="strong">${title}</p><p>${sub}</p>
+      ${cta ? `<button class="cta" data-new="save">첫 절약 기록하기</button>` : ''}
+    </div>`;
+  }
+
+  // ---------- render ----------
+  let filter = 'all';
+  let statMonth = mKey(new Date());
+
+  function renderHome() {
+    const all = totals(records);
+    const now = mKey(new Date());
+    const m = totals(inMonth(now));
+    const hero = $('#hero');
+    hero.classList.toggle('neg', all.balance < 0);
+    hero.innerHTML = `
+      <div class="label">현재 절약 적립금</div>
+      <div class="balance num">${signed(all.balance)}<small>원</small></div>
+      <div class="formula"><span>누적 절약 − 누적 사용</span><b class="num">${won(all.save)} − ${won(all.spend)}</b></div>`;
+    $('#home-cards').innerHTML = `
+      <div class="card"><div class="k"><i class="dot save"></i>이번 달 절약</div><div class="v num t-save">${won(m.save)}<small>원</small></div></div>
+      <div class="card"><div class="k"><i class="dot spend"></i>이번 달 사용</div><div class="v num t-spend">${won(m.spend)}<small>원</small></div></div>
+      <div class="card"><div class="k">누적 절약</div><div class="v num">${won(all.save)}<small>원</small></div></div>
+      <div class="card"><div class="k">누적 사용</div><div class="v num">${won(all.spend)}<small>원</small></div></div>`;
+    const recent = sorted().slice(0, 4);
+    $('#home-recent').innerHTML = recent.length
+      ? `<div class="list">${recent.map(r => rowHTML(r, true)).join('')}</div>`
+      : emptyHTML('아직 기록이 없어요', '오늘 참은 소비 하나를 적어볼까요?', true);
+  }
+
+  function renderHistory() {
+    const list = sorted().filter(r => filter === 'all' || r.type === filter);
+    if (!list.length) {
+      const msg = filter === 'spend' ? ['사용 기록이 없어요', '적립금을 쓰면 여기에 남겨주세요.'] :
+                  filter === 'save' ? ['절약 기록이 없어요', '참은 소비를 기록해 보세요.'] :
+                  ['아직 기록이 없어요', '오늘 참은 소비 하나를 적어볼까요?'];
+      $('#history-list').innerHTML = emptyHTML(msg[0], msg[1], filter !== 'spend');
+      return;
+    }
+    const groups = new Map();
+    for (const r of list) {
+      const k = new Date(r.createdAt).toDateString();
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(r);
+    }
+    let html = '';
+    for (const [, rs] of groups) {
+      const t = totals(rs);
+      const net = filter === 'all' ? t.balance : (filter === 'save' ? t.save : -t.spend);
+      html += `<div class="day-h"><span>${dayLabel(new Date(rs[0].createdAt))}</span><span class="num">${net >= 0 ? '+' : '−'}${won(net)}원</span></div>
+        <div class="list">${rs.map(r => rowHTML(r, false)).join('')}</div>`;
+    }
+    $('#history-list').innerHTML = html;
+  }
+
+  function shiftMonth(k, n) {
+    const [y, m] = k.split('-').map(Number);
+    return mKey(new Date(y, m - 1 + n, 1));
+  }
+
+  function chartSVG(endKey) {
+    const keys = []; for (let i = 5; i >= 0; i--) keys.push(shiftMonth(endKey, -i));
+    const data = keys.map(k => ({ k, ...totals(inMonth(k)) }));
+    const max = Math.max(1, ...data.map(d => Math.max(d.save, d.spend)));
+    const W = 330, H = 170, top = 18, bottom = 26, ch = H - top - bottom, gw = W / 6, bw = 14;
+    let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 6개월 절약과 사용">`;
+    for (let i = 0; i <= 2; i++) {
+      const y = top + ch * i / 2;
+      s += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#EAE4D6" stroke-width="1" ${i < 2 ? 'stroke-dasharray="3 4"' : ''}/>`;
+    }
+    data.forEach((d, i) => {
+      const cx = gw * i + gw / 2, on = d.k === statMonth, op = on ? 1 : .45;
+      const hs = d.save / max * ch, hp = d.spend / max * ch;
+      const bar = (x, h, c) => h > 0 ? `<rect x="${x}" y="${top + ch - h}" width="${bw}" height="${h}" rx="4" fill="${c}" opacity="${op}"/>` : '';
+      s += `<g data-month="${d.k}" style="cursor:pointer"><rect x="${gw * i}" y="0" width="${gw}" height="${H}" fill="transparent"/>`;
+      s += bar(cx - bw - 1.5, hs, '#1F4D3A') + bar(cx + 1.5, hp, '#B5654A');
+      s += `<text class="lbl ${on ? 'on' : ''}" x="${cx}" y="${H - 7}" text-anchor="middle">${+d.k.split('-')[1]}월</text></g>`;
+    });
+    return s + '</svg>';
+  }
+
+  function renderStats() {
+    const nowKey = mKey(new Date());
+    const m = totals(inMonth(statMonth));
+    const endBal = totals(upTo(statMonth)).balance;
+    let ratio;
+    if (m.save === 0 && m.spend === 0) ratio = `<div class="txt" style="color:var(--sub)">이 달에는 기록이 없어요.</div>`;
+    else if (m.save === 0) ratio = `<div class="txt">절약 없이 <b class="t-spend num">${won(m.spend)}원</b>을 사용했어요.</div><div class="bar"><i style="width:100%"></i></div>`;
+    else {
+      const p = Math.round(m.spend / m.save * 100);
+      ratio = `<div class="txt">절약한 금액의 <b class="${p > 100 ? 't-spend' : 't-save'} num">${p}%</b>를 사용했어요.</div><div class="bar"><i style="width:${Math.min(100, p)}%"></i></div>`;
+    }
+    const months = [...new Set(records.map(recMonth))].sort().reverse();
+    $('#stats').innerHTML = `
+      <div class="month-nav">
+        <button class="icon-btn" data-m="-1" aria-label="이전 달"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <div class="m">${mLabel(statMonth)}</div>
+        <button class="icon-btn" data-m="1" aria-label="다음 달" ${statMonth >= nowKey ? 'disabled' : ''}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
+      <div class="grid" style="margin-top:0">
+        <div class="card"><div class="k"><i class="dot save"></i>절약 금액</div><div class="v num t-save">${won(m.save)}<small>원</small></div></div>
+        <div class="card"><div class="k"><i class="dot spend"></i>사용 금액</div><div class="v num t-spend">${won(m.spend)}<small>원</small></div></div>
+      </div>
+      <div class="card" style="margin-top:10px">
+        <div class="kv"><span class="k">${statMonth === nowKey ? '현재 잔액' : '월말 잔액'}</span><span class="v num">${signed(endBal)}원</span></div>
+        <div class="kv"><span class="k">절약 횟수</span><span class="v num">${m.sc}회</span></div>
+        <div class="kv"><span class="k">사용 횟수</span><span class="v num">${m.pc}회</span></div>
+        <div class="ratio">${ratio}</div>
+      </div>
+      <div class="section-h"><h2>최근 6개월</h2></div>
+      <div class="card chart-card">
+        <div class="chart-legend"><span><i class="dot save"></i>절약</span><span><i class="dot spend"></i>사용</span></div>
+        ${chartSVG(statMonth < shiftMonth(nowKey, -5) ? shiftMonth(statMonth, 5) : nowKey)}
+      </div>
+      ${months.length ? `<div class="section-h"><h2>월별 기록</h2></div>
+      <div class="list">${months.map(k => {
+        const t = totals(inMonth(k)), b = totals(upTo(k)).balance;
+        return `<button class="mrow ${k === statMonth ? 'on' : ''}" data-month="${k}" style="width:100%;text-align:left">
+          <span class="mm">${mLabel(k)}</span><span class="bal num">${signed(b)}원</span>
+          <span class="sub num"><span class="t-save">+${won(t.save)}</span> · <span class="t-spend">−${won(t.spend)}</span></span><span class="sub r">${k === nowKey ? '현재 잔액' : '월말 잔액'}</span>
+        </button>`;
+      }).join('')}</div>` : ''}`;
+  }
+
+  function render() { renderHome(); renderHistory(); renderStats(); }
+
+  // ---------- navigation ----------
+  function go(v) {
+    $$('.view').forEach(e => e.classList.toggle('active', e.id === 'v-' + v));
+    $$('.nav button').forEach(b => b.classList.toggle('on', b.dataset.go === v));
+    window.scrollTo(0, 0);
+  }
+  document.addEventListener('click', e => {
+    const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go);
+  });
+
+  $('#filter').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    filter = b.dataset.f;
+    $$('#filter button').forEach(x => x.classList.toggle('on', x === b));
+    renderHistory();
+  });
+
+  $('#stats').addEventListener('click', e => {
+    const nav = e.target.closest('[data-m]');
+    const mon = e.target.closest('[data-month]');
+    if (nav && !nav.disabled) statMonth = shiftMonth(statMonth, +nav.dataset.m);
+    else if (mon && mon.dataset.month <= mKey(new Date())) statMonth = mon.dataset.month;
+    else return;
+    renderStats();
+  });
+
+  // ---------- sheet ----------
+  let editId = null, type = 'save';
+  const amountIn = $('#f-amount'), memoIn = $('#f-memo');
+  const getAmount = () => +amountIn.value.replace(/\D/g, '') || 0;
+  function setAmount(n) { amountIn.value = n ? n.toLocaleString('ko-KR') : ''; validate(); }
+
+  function setType(t) {
+    type = t;
+    $$('#type-seg button').forEach(b => b.classList.toggle('on', b.dataset.type === t));
+    $('#memo-label').textContent = t === 'save' ? '어떤 소비를 참았나요?' : '어디에 사용했나요?';
+    memoIn.placeholder = t === 'save' ? '예) 배달 대신 집밥' : '예) 기분 전환 디저트';
+    $('#amount-field').classList.toggle('spend', t === 'spend');
+    $('#f-save').classList.toggle('spend', t === 'spend');
+    renderSuggest(); validate();
+  }
+
+  function renderSuggest() {
+    if (editId) { $('#suggest').innerHTML = ''; return; }
+    const seen = new Set(), out = [];
+    for (const r of sorted()) {
+      if (r.type !== type || seen.has(r.memo)) continue;
+      seen.add(r.memo); out.push(r);
+      if (out.length >= 5) break;
+    }
+    $('#suggest').innerHTML = out.map(r => `<button class="chip" data-memo="${esc(r.memo)}" data-amt="${r.amount}">${esc(r.memo)}</button>`).join('');
+  }
+
+  function validate() {
+    const a = getAmount(), ok = a > 0 && memoIn.value.trim().length > 0;
+    $('#f-save').disabled = !ok;
+    const w = $('#warn');
+    if (type === 'spend' && a > 0) {
+      const bal = totals(records.filter(r => r.id !== editId)).balance;
+      if (a > bal) {
+        w.textContent = bal > 0
+          ? `잔액(${won(bal)}원)보다 ${won(a - bal)}원 많아요. 저장하면 잔액이 마이너스가 돼요.`
+          : `적립금 잔액이 없어요. 저장하면 잔액이 마이너스가 돼요.`;
+        w.classList.add('show'); return;
+      }
+    }
+    w.classList.remove('show');
+  }
+
+  function openSheet(rec, t) {
+    editId = rec ? rec.id : null;
+    $('#sheet-title').textContent = rec ? '기록 수정' : '새 기록';
+    $('#date-wrap').hidden = !rec;
+    $('#f-del').hidden = !rec;
+    setType(rec ? rec.type : (t || 'save'));
+    memoIn.value = rec ? rec.memo : '';
+    setAmount(rec ? rec.amount : 0);
+    if (rec) $('#f-date').value = toLocalInput(new Date(rec.createdAt));
+    $('#scrim').classList.add('show');
+    $('#sheet').classList.add('show');
+    $('#fab').style.visibility = 'hidden';
+    if (!rec) amountIn.focus();
+  }
+  function closeSheets() {
+    $$('.sheet').forEach(s => s.classList.remove('show'));
+    $('#scrim').classList.remove('show');
+    $('#fab').style.visibility = '';
+    document.activeElement && document.activeElement.blur();
+    editId = null;
+  }
+
+  $('#fab').addEventListener('click', () => openSheet(null, 'save'));
+  document.addEventListener('click', e => {
+    const n = e.target.closest('[data-new]'); if (n) openSheet(null, n.dataset.new);
+  });
+  $('#scrim').addEventListener('click', closeSheets);
+  $('#sheet-close').addEventListener('click', closeSheets);
+  $$('[data-close]').forEach(b => b.addEventListener('click', closeSheets));
+  $('#type-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setType(b.dataset.type); });
+  amountIn.addEventListener('input', () => {
+    const n = Math.min(getAmount(), 999999999);
+    setAmount(n);
+  });
+  memoIn.addEventListener('input', validate);
+  memoIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!$('#f-save').disabled) save(); else memoIn.blur(); } });
+  $('#quick').addEventListener('click', e => {
+    const b = e.target.closest('[data-add]'); if (!b) return;
+    setAmount(Math.min(getAmount() + +b.dataset.add, 999999999));
+  });
+  $('#suggest').addEventListener('click', e => {
+    const b = e.target.closest('[data-memo]'); if (!b) return;
+    memoIn.value = b.dataset.memo;
+    if (!getAmount()) setAmount(+b.dataset.amt); else validate();
+  });
+
+  function save() {
+    const amount = getAmount(), memo = memoIn.value.trim();
+    if (!amount || !memo) return;
+    const now = new Date().toISOString();
+    if (editId) {
+      const r = records.find(x => x.id === editId);
+      const dv = $('#f-date').value;
+      Object.assign(r, { type, amount, memo, updatedAt: now });
+      if (dv) r.createdAt = new Date(dv).toISOString();
+      toast('수정했어요');
+    } else {
+      records.push({ id: uid(), type, amount, memo, createdAt: now, updatedAt: now });
+      toast(type === 'save' ? `${won(amount)}원을 적립했어요` : `${won(amount)}원 사용을 기록했어요`);
+    }
+    persist(); closeSheets(); render();
+  }
+  $('#f-save').addEventListener('click', save);
+  $('#f-del').addEventListener('click', () => { const id = editId; closeSheets(); remove(id); });
+
+  // ---------- delete + undo ----------
+  let lastDeleted = null;
+  function remove(id) {
+    const i = records.findIndex(r => r.id === id); if (i < 0) return;
+    lastDeleted = records[i];
+    records.splice(i, 1); persist(); render();
+    toast('기록을 삭제했어요', true);
+  }
+  $('#toast-act').addEventListener('click', () => {
+    if (lastDeleted) { records.push(lastDeleted); lastDeleted = null; persist(); render(); }
+    hideToast();
+  });
+
+  let toastT;
+  function toast(msg, undo) {
+    $('#toast-msg').textContent = msg;
+    $('#toast-act').hidden = !undo;
+    $('#toast').classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(hideToast, undo ? 4000 : 2000);
+  }
+  function hideToast() { $('#toast').classList.remove('show'); }
+
+  // ---------- rows: tap to edit, swipe to delete ----------
+  let sw = null, swiped = false;
+  const closeOpen = except => $$('.item.open').forEach(i => i !== except && i.classList.remove('open'));
+  document.addEventListener('touchstart', e => {
+    const item = e.target.closest('.item');
+    if (!item || e.target.closest('.del')) { if (!e.target.closest('.del')) closeOpen(); return; }
+    closeOpen(item);
+    sw = { item, row: item.querySelector('.row'), x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, open: item.classList.contains('open'), lock: null };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!sw) return;
+    const dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;
+    if (sw.lock === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) sw.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (sw.lock !== 'x') return;
+    sw.dx = dx;
+    const base = sw.open ? -84 : 0;
+    const x = Math.max(-110, Math.min(0, base + dx));
+    sw.row.classList.add('dragging');
+    sw.item.classList.add('swiping');
+    sw.row.style.transform = `translateX(${x}px)`;
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (!sw) return;
+    sw.row.classList.remove('dragging');
+    sw.row.style.transform = '';
+    sw.item.classList.remove('swiping');
+    if (sw.lock === 'x') {
+      swiped = true; setTimeout(() => swiped = false, 350);
+      const end = (sw.open ? -84 : 0) + sw.dx;
+      sw.item.classList.toggle('open', end < -40);
+    }
+    sw = null;
+  });
+  document.addEventListener('click', e => {
+    const del = e.target.closest('[data-del]');
+    if (del) { remove(del.dataset.del); return; }
+    const item = e.target.closest('.item');
+    if (!item || swiped) return;
+    if (item.classList.contains('open')) { item.classList.remove('open'); return; }
+    const r = records.find(x => x.id === item.dataset.id);
+    if (r) openSheet(r);
+  });
+
+  // ---------- backup ----------
+  $('#btn-settings').addEventListener('click', () => {
+    $('#scrim').classList.add('show'); $('#settings').classList.add('show'); $('#fab').style.visibility = 'hidden';
+  });
+  $('#btn-export').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify({ app: 'saveit', version: 1, exportedAt: new Date().toISOString(), records }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `절약적립금-백업-${toLocalInput(new Date()).slice(0, 10)}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $('#btn-import').addEventListener('click', () => $('#file-in').click());
+  $('#file-in').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      const list = Array.isArray(data) ? data : data.records;
+      const valid = Array.isArray(list) && list.every(r => r && r.id && (r.type === 'save' || r.type === 'spend') && r.amount > 0 && typeof r.memo === 'string' && !isNaN(Date.parse(r.createdAt)));
+      if (!valid) throw new Error();
+      if (!confirm(`백업의 기록 ${list.length}개로 지금 기록 ${records.length}개를 바꿀까요?`)) return;
+      records = list; persist(); render(); closeSheets(); toast('백업을 불러왔어요');
+    } catch { alert('올바른 백업 파일이 아니에요.'); }
+  });
+
+  // keep sheet above the iOS keyboard
+  if (window.visualViewport) {
+    const fit = () => {
+      const off = Math.max(0, window.innerHeight - visualViewport.height - visualViewport.offsetTop);
+      $$('.sheet').forEach(s => s.style.bottom = off + 'px');
+    };
+    visualViewport.addEventListener('resize', fit);
+    visualViewport.addEventListener('scroll', fit);
+  }
+
+  // re-render when the day/month changes while the app stays open
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+
+  render();
+
+  // offline support + ask Safari not to evict our data
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+})();
+</script>
+</body>
+</html>
